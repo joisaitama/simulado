@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>Trabalho de química</title>
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: linear-gradient(125deg, #7bc1dd 0%, #e7a3dc 100%);
+    min-height: 100vh;
+    padding: 20px;
+}
+
+.header {
+    text-align: center;
+    color: white;
+    margin-bottom: 30px;
+}
+
+h1 {
+    font-size: 2.5em;
+    margin-bottom: 15px;
+    text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+.explicacao {
+    max-width: 800px;
+    margin: 0 auto 30px;
+    padding: 20px;
+    background: rgba(255, 255, 255, 0.95);
+    border-radius: 15px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+    line-height: 1.6;
+    color: #333;
+}
+
+.main-container {
+    max-width: 1400px;
+    margin: 0 auto;
+}
+
+#controles {
+    display: flex;
+    gap: 15px;
+    margin-bottom: 30px;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(255, 255, 255, 0.95);
+    border-radius: 15px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+}
+
+#controles label {
+    font-weight: 600;
+    color: #333;
+}
+
+#controles input {
+    padding: 10px 15px;
+    font-size: 16px;
+    width: 100px;
+    border: 2px solid #ddd;
+    border-radius: 8px;
+    transition: border-color 0.3s;
+}
+
+#controles input:focus {
+    outline: none;
+    border-color: #8796d6;
+}
+
+#controles button {
+    padding: 12px 25px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    border-radius: 8px;
+    background-color: #4c82af;
+    color: white;
+    transition: all 0.3s;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+}
+
+#controles button:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+}
+
+#controles button:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+#controles button:disabled {
+    background-color: #cccccc;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
+#btnPausar {
+    background-color: #ff9800;
+}
+
+#btnReiniciar {
+    background-color: #f44336;
+}
+
+.simulacao-container {
+    display: flex;
+    gap: 30px;
+    justify-content: center;
+    align-items: flex-start;
+    flex-wrap: wrap;
+}
+
+#container {
+    width: 450px;
+    height: 450px;
+    position: relative;
+    border-radius: 15px;
+    background: rgba(255, 255, 255, 0.95);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+    overflow: hidden;
+}
+
+#legenda{
+    width: 450px;
+    height: 450px;
+    position: relative;
+    background: rgba(255, 255, 255, 0.95);
+    border-radius: 15px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+    padding: 20px;
+}
+
+#legenda canvas {
+    position: absolute;
+    left: 20px;
+    top: 20px;
+}
+
+.bolinha {
+    width: 25px;
+    height: 25px;
+    border-radius: 50%;
+    position: absolute;
+}
+
+.reagente {
+    background-color: rgb(29, 82, 255);
+}
+
+.produto {
+    background-color: orange;
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+    <h1>Simulador da Relação Velocidade-Concentração</h1>
+</div>
+
+
+    <div id="controles">
+        <label>Concentração inicial dos reagentes:</label>
+        <input type="number" id="inputConcentracao" value="20" min="1" max="50">
+        <button id="btnIniciar">Iniciar</button>
+        <button id="btnPausar" disabled>Pausar</button>
+        <button id="btnReiniciar" disabled>Reiniciar</button>
+    </div>
+
+    <div class="simulacao-container">
+        <div id="container"></div>
+        <div id="legenda">
+            <canvas id="grafico" width="410" height="410"></canvas>
+        </div>
+    </div>
+</div>
+
+<script>
+let concentracao;
+let reagentes = [];
+let produtos = [];
+
+let minT = 500;
+let maxT = 10000;
+let tReacao;
+let intervalo1;
+let intervaloMovimento;
+let intervaloGrafico;
+
+let dadosGrafico = [];
+let tempoInicio;
+let canvas = document.getElementById('grafico');
+let ctx = canvas.getContext('2d');
+
+let pausado = false;
+let iniciado = false;
+
+// Botões
+const btnIniciar = document.getElementById('btnIniciar');
+const btnPausar = document.getElementById('btnPausar');
+const btnReiniciar = document.getElementById('btnReiniciar');
+const inputConcentracao = document.getElementById('inputConcentracao');
+
+btnIniciar.addEventListener('click', iniciarSimulacao);
+btnPausar.addEventListener('click', pausarSimulacao);
+btnReiniciar.addEventListener('click', reiniciarSimulacao);
+
+function iniciarSimulacao() {
+    if (iniciado && pausado) {
+        // Retomar
+        pausado = false;
+        btnPausar.textContent = 'Pausar';
+        atualizaIntervalo();
+        return;
+    }
+
+    concentracao = parseInt(inputConcentracao.value);
+    if (isNaN(concentracao) || concentracao < 1) {
+        alert('Por favor, insira um número válido maior que 0');
+        return;
+    }
+
+    iniciado = true;
+    pausado = false;
+    
+    btnIniciar.disabled = true;
+    btnPausar.disabled = false;
+    btnReiniciar.disabled = false;
+    inputConcentracao.disabled = true;
+
+    reagentes = [];
+    produtos = [];
+    dadosGrafico = [];
+    tempoInicio = Date.now();
+
+    document.getElementById('container').innerHTML = '';
+
+    criaReagentesIniciais(concentracao);
+
+    intervaloMovimento = setInterval(() => {
+        if (!pausado) {
+            moverReagente();
+            moverProduto();
+            verificaColisaoBolinhas();
+        }
+    }, 20);
+
+    intervaloGrafico = setInterval(() => {
+        if (!pausado) {
+            registrarDados();
+            desenharGrafico();
+        }
+    }, 50);
+
+    atualizaIntervalo();
+}
+
+function pausarSimulacao() {
+    pausado = !pausado;
+    
+    if (pausado) {
+        btnPausar.textContent = 'Retomar';
+        if (intervalo1) clearInterval(intervalo1);
+    } else {
+        btnPausar.textContent = 'Pausar';
+        atualizaIntervalo();
+    }
+}
+
+function reiniciarSimulacao() {
+    // Limpar intervalos
+    if (intervalo1) clearInterval(intervalo1);
+    if (intervaloMovimento) clearInterval(intervaloMovimento);
+    if (intervaloGrafico) clearInterval(intervaloGrafico);
+
+    // Resetar estado
+    iniciado = false;
+    pausado = false;
+    reagentes = [];
+    produtos = [];
+    dadosGrafico = [];
+
+    // Limpar container e gráfico
+    document.getElementById('container').innerHTML = '';
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Habilitar botões
+    btnIniciar.disabled = false;
+    btnPausar.disabled = true;
+    btnPausar.textContent = 'Pausar';
+    btnReiniciar.disabled = true;
+    inputConcentracao.disabled = false;
+}
+
+function criaReagentesIniciais(qtd) {
+    for (let i = 0; i < qtd; i++) criaReagente();
+}
+
+function criaReagente() {
+    let x = Math.trunc(Math.random() * 425);
+    let y = Math.trunc(Math.random() * 425);
+
+    let novaDiv = document.createElement("div");
+    novaDiv.className = "bolinha reagente";
+    novaDiv.style.left = x + "px";
+    novaDiv.style.top = y + "px";
+
+    document.getElementById("container").appendChild(novaDiv);
+
+    let vx = (Math.random() * 2 - 1) * 2;
+    let vy = (Math.random() * 2 - 1) * 2;
+    reagentes.push({ x, y, vx, vy, novaDiv });
+}
+
+function reacao() {
+    if (reagentes.length > 0) {
+        let r = reagentes.pop();
+        r.novaDiv.classList.remove("reagente");
+        r.novaDiv.classList.add("produto");
+        produtos.push(r);
+
+        atualizaIntervalo();
+    } else {
+        clearInterval(intervalo1);
+        btnPausar.disabled = true;
+    }
+}
+
+function atualizaIntervalo() {
+    if (pausado) return;
+    
+    tReacao = minT + (maxT - minT) * (1 - reagentes.length / concentracao);
+    if (intervalo1) clearInterval(intervalo1);
+    intervalo1 = setInterval(reacao, tReacao);
+}
+
+function moverReagente() {
+    for (let i = 0; i < reagentes.length; i++) {
+        let r = reagentes[i];
+
+        r.x += r.vx;
+        r.y += r.vy;
+
+        verificaColisaoBorda(r);
+
+        r.novaDiv.style.left = r.x + "px";
+        r.novaDiv.style.top = r.y + "px";
+    }
+}
+
+function moverProduto() {
+    for (let i = 0; i < produtos.length; i++) {
+        let r = produtos[i];
+
+        r.x += r.vx;
+        r.y += r.vy;
+
+        verificaColisaoBorda(r);
+
+        r.novaDiv.style.left = r.x + "px";
+        r.novaDiv.style.top = r.y + "px";
+    }
+}
+
+function verificaColisaoBorda(r) {
+    const min = 0;
+    const max = 425;
+
+    if (r.x <= min) {
+        r.x = min;
+        r.vx *= -1;
+    } else if (r.x >= max) {
+        r.x = max;
+        r.vx *= -1;
+    }
+
+    if (r.y <= min) {
+        r.y = min;
+        r.vy *= -1;
+    } else if (r.y >= max) {
+        r.y = max;
+        r.vy *= -1;
+    }
+}
+
+function verificaColisaoBolinhas() {
+    let bolinhas = reagentes.concat(produtos);
+    for (let i = 0; i < bolinhas.length; i++) {
+        for (let j = i + 1; j < bolinhas.length; j++) {
+            let A = bolinhas[i];
+            let B = bolinhas[j];
+            colidir(A, B);
+        }
+    }
+}
+
+function colidir(a, b) {
+    let dx = b.x - a.x;
+    let dy = b.y - a.y;
+    let distancia = Math.sqrt(dx * dx + dy * dy);
+
+    const raioTotal = 25;
+
+    if (distancia >= raioTotal) return;
+
+    let tempX = a.vx;
+    let tempY = a.vy;
+
+    a.vx = b.vx;
+    a.vy = b.vy;
+
+    b.vx = tempX;
+    b.vy = tempY;
+
+    let overlap = raioTotal - distancia;
+
+    let nx = dx / distancia;
+    let ny = dy / distancia;
+
+    a.x -= nx * overlap / 2;
+    a.y -= ny * overlap / 2;
+
+    b.x += nx * overlap / 2;
+    b.y += ny * overlap / 2;
+}
+
+function registrarDados() {
+    let tempoDecorrido = (Date.now() - tempoInicio) / 1000;
+    
+    if (dadosGrafico.length === 0 || 
+        dadosGrafico[dadosGrafico.length - 1].reagentes !== reagentes.length ||
+        dadosGrafico[dadosGrafico.length - 1].produtos !== produtos.length) {
+        
+        dadosGrafico.push({
+            tempo: tempoDecorrido,
+            reagentes: reagentes.length,
+            produtos: produtos.length
+        });
+    }
+
+    if (dadosGrafico.length > 500) {
+        dadosGrafico.shift();
+    }
+}
+
+function desenharGrafico() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (dadosGrafico.length < 2) return;
+
+    let margemEsq = 50;
+    let margemDir = 20;
+    let margemTop = 20;
+    let margemBot = 50;
+
+    let larguraGrafico = canvas.width - margemEsq - margemDir;
+    let alturaGrafico = canvas.height - margemTop - margemBot;
+
+    let tempoMin = dadosGrafico[0].tempo;
+    let tempoMax = dadosGrafico[dadosGrafico.length - 1].tempo;
+    let rangoTempo = tempoMax - tempoMin;
+    if (rangoTempo === 0) rangoTempo = 1;
+    
+    let maxConcentracao = concentracao;
+
+    ctx.strokeStyle = '#333';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(margemEsq, margemTop);
+    ctx.lineTo(margemEsq, canvas.height - margemBot);
+    ctx.lineTo(canvas.width - margemDir, canvas.height - margemBot);
+    ctx.stroke();
+
+    ctx.fillStyle = '#333';
+    ctx.font = '14px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('Tempo', canvas.width / 2, canvas.height - 10);
+    
+    ctx.save();
+    ctx.translate(15, canvas.height / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText('Concentração', 0, 0);
+    ctx.restore();
+
+    ctx.strokeStyle = 'rgb(29, 82, 255)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let i = 0; i < dadosGrafico.length; i++) {
+        let x = margemEsq + ((dadosGrafico[i].tempo - tempoMin) / rangoTempo) * larguraGrafico;
+        let y = canvas.height - margemBot - (dadosGrafico[i].reagentes / maxConcentracao) * alturaGrafico;
+        
+        if (i === 0) {
+            ctx.moveTo(x, y);
+        } else {
+            ctx.lineTo(x, y);
+        }
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = 'orange';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let i = 0; i < dadosGrafico.length; i++) {
+        let x = margemEsq + ((dadosGrafico[i].tempo - tempoMin) / rangoTempo) * larguraGrafico;
+        let y = canvas.height - margemBot - (dadosGrafico[i].produtos / maxConcentracao) * alturaGrafico;
+        
+        if (i === 0) {
+            ctx.moveTo(x, y);
+        } else {
+            ctx.lineTo(x, y);
+        }
+    }
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgb(29, 82, 255)';
+    ctx.fillRect(canvas.width - 150, 30, 20, 10);
+    ctx.fillStyle = '#333';
+    ctx.font = '12px Arial';
+    ctx.textAlign = 'left';
+    ctx.fillText('Reagentes', canvas.width - 125, 40);
+
+    ctx.fillStyle = 'orange';
+    ctx.fillRect(canvas.width - 150, 50, 20, 10);
+    ctx.fillStyle = '#333';
+    ctx.fillText('Produtos', canvas.width - 125, 60);
+
+    ctx.font = '11px Arial';
+    ctx.textAlign = 'right';
+    ctx.fillStyle = 'rgb(29, 82, 255)';
+    ctx.fillText(`${reagentes.length}`, margemEsq - 5, canvas.height - margemBot - (reagentes.length / maxConcentracao) * alturaGrafico + 4);
+    ctx.fillStyle = 'orange';
+    ctx.fillText(`${produtos.length}`, margemEsq - 5, canvas.height - margemBot - (produtos.length / maxConcentracao) * alturaGrafico + 4);
+}
+</script>
+</body>
+</html>
